@@ -38,11 +38,29 @@ jobs:
           python-version: ${{ matrix.python-version }}
           activate-environment: true
       - name: Verify Build
+        id: verify
         uses: durandtibo/verify-uv-build-action@1382439a503a75556110121e27bbbff503e5c734 # ratchet:durandtibo/verify-uv-build-action@v0.1.1
         with:
           package-name: hatchling-autoextras-hook
           package-dependencies: hatchling
           dist-type: ${{ matrix.dist-type }}
+          python-version: ${{ matrix.python-version }}
+      # The verify action installs the package in its own isolated environment, so the package
+      # is installed here in the active environment to run the package checks. --python is
+      # explicit because UV_PYTHON, set by setup-uv, takes precedence over VIRTUAL_ENV.
+      - name: Install the built package
+        shell: bash
+        env:
+          DIST_TYPE: ${{ matrix.dist-type }}
+          WHEEL_PATH: ${{ steps.verify.outputs.wheel-path }}
+          SDIST_PATH: ${{ steps.verify.outputs.sdist-path }}
+        run: |
+          set -euo pipefail
+          if [ "$DIST_TYPE" = "wheel" ]; then
+            uv pip install --python "$VIRTUAL_ENV" "$WHEEL_PATH"
+          else
+            uv pip install --python "$VIRTUAL_ENV" "$SDIST_PATH"
+          fi
       - name: Run package checks
         shell: bash
         run: |
